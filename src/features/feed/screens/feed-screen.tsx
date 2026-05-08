@@ -1,24 +1,63 @@
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { observer } from 'mobx-react-lite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { feedUiStore } from '../../../stores/feed-ui-store';
+import { navigationStore } from '../../../stores/navigation-store';
 import { colors, fontFamilies, spacing } from '../../../theme/tokens';
 import { FeedErrorState } from '../components/feed-error-state';
 import { PostCard } from '../components/post-card';
 import { PrimaryButton } from '../components/primary-button';
 import { SkeletonCard } from '../components/skeleton-card';
 import { useFeedQuery } from '../hooks/use-feed-query';
-import { Post } from '../types';
+import { FeedTierFilter, Post } from '../types';
 
 const LOADING_ITEMS = ['loading-1', 'loading-2'];
 const FEED_TOP_OFFSET = 16;
+const FEED_FILTERS: Array<{
+  label: string;
+  value: FeedTierFilter;
+}> = [
+  { label: 'Все', value: 'all' },
+  { label: 'Бесплатные', value: 'free' },
+  { label: 'Платные', value: 'paid' },
+];
+
+function FeedFilterTabs() {
+  return (
+    <View style={styles.tabs}>
+      {FEED_FILTERS.map((filter) => {
+        const isActive = feedUiStore.tierFilter === filter.value;
+
+        return (
+          <Pressable
+            accessibilityRole="button"
+            key={filter.value}
+            onPress={() => feedUiStore.setTierFilter(filter.value)}
+            style={({ pressed }) => [
+              styles.tab,
+              isActive && styles.tabActive,
+              pressed && styles.tabPressed,
+            ]}
+          >
+            <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
+              {filter.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 function renderFooter(
   hasNextPage: boolean,
@@ -52,7 +91,7 @@ function renderFooter(
   return null;
 }
 
-export function FeedScreen() {
+export const FeedScreen = observer(function FeedScreen() {
   const insets = useSafeAreaInsets();
   const {
     posts,
@@ -64,7 +103,7 @@ export function FeedScreen() {
     isFetchingNextPage,
     isFetchNextPageError,
     isRefetching,
-  } = useFeedQuery();
+  } = useFeedQuery(feedUiStore.tierFilter);
 
   const refreshControl = (
     <RefreshControl
@@ -87,6 +126,7 @@ export function FeedScreen() {
           contentContainerStyle={styles.listContent}
           data={LOADING_ITEMS}
           keyExtractor={(item) => item}
+          ListHeaderComponent={<FeedFilterTabs />}
           renderItem={() => <SkeletonCard />}
           showsVerticalScrollIndicator={false}
         />
@@ -102,6 +142,7 @@ export function FeedScreen() {
           style="dark"
           translucent={false}
         />
+        <FeedFilterTabs />
         <FeedErrorState onRetry={() => void refetch()} />
       </View>
     );
@@ -124,6 +165,7 @@ export function FeedScreen() {
           isFetchNextPageError,
           () => void fetchNextPage(),
         )}
+        ListHeaderComponent={<FeedFilterTabs />}
         onEndReached={() => {
           if (hasNextPage && !isFetchingNextPage) {
             void fetchNextPage();
@@ -131,12 +173,17 @@ export function FeedScreen() {
         }}
         onEndReachedThreshold={0.35}
         refreshControl={refreshControl}
-        renderItem={({ item }) => <PostCard post={item} />}
+        renderItem={({ item }) => (
+          <PostCard
+            onPress={() => navigationStore.openPost(item.id)}
+            post={item}
+          />
+        )}
         showsVerticalScrollIndicator={false}
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   screen: {
@@ -147,6 +194,40 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: spacing.lg,
     paddingTop: FEED_TOP_OFFSET,
+  },
+  tabs: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 22,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginHorizontal: spacing.lg,
+    padding: spacing.xs,
+  },
+  tab: {
+    alignItems: 'center',
+    borderRadius: 22,
+    flex: 1,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  tabActive: {
+    backgroundColor: colors.primary,
+  },
+  tabPressed: {
+    opacity: 0.88,
+  },
+  tabText: {
+    color: colors.textSecondary,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  tabTextActive: {
+    color: colors.surface,
   },
   footer: {
     alignItems: 'center',

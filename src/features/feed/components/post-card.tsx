@@ -2,7 +2,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useState } from 'react';
 import {
-  Image,
   ImageBackground,
   Pressable,
   StyleSheet,
@@ -14,58 +13,27 @@ import { feedUiStore } from '../../../stores/feed-ui-store';
 import {
   colors,
   fontFamilies,
-  radius,
   spacing,
   typography,
 } from '../../../theme/tokens';
 import { Post } from '../types';
+import { Avatar } from './avatar';
 import { PrimaryButton } from './primary-button';
 import { StatPill } from './stat-pill';
 import { DonateIcon } from './donate-icon';
 
 type PostCardProps = {
+  onPress: () => void;
   post: Post;
 };
 
 const PREVIEW_COLLAPSED_LINES = 2;
 const PREVIEW_EXPAND_THRESHOLD = 110;
 
-function getInitials(displayName: string) {
-  return displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-}
-
-function Avatar({
-  displayName,
-  uri,
-}: {
-  displayName: string;
-  uri: string;
-}) {
-  const [hasError, setHasError] = useState(false);
-
-  if (hasError) {
-    return (
-      <View style={styles.avatarFallback}>
-        <Text style={styles.avatarInitials}>{getInitials(displayName)}</Text>
-      </View>
-    );
-  }
-
-  return (
-    <Image
-      onError={() => setHasError(true)}
-      source={{ uri }}
-      style={styles.avatar}
-    />
-  );
-}
-
-export const PostCard = observer(function PostCard({ post }: PostCardProps) {
+export const PostCard = observer(function PostCard({
+  onPress,
+  post,
+}: PostCardProps) {
   const isPaid = post.tier === 'paid';
   const isExpanded = feedUiStore.isPreviewExpanded(post.id);
   const canExpandPreview =
@@ -90,78 +58,87 @@ export const PostCard = observer(function PostCard({ post }: PostCardProps) {
 
   return (
     <View style={styles.card}>
-      <View style={styles.header}>
-        <Avatar displayName={post.author.displayName} uri={post.author.avatarUrl} />
-        <Text style={styles.authorName}>{post.author.displayName}</Text>
-      </View>
-
-      <ImageBackground
-        imageStyle={styles.coverImage}
-        source={{ uri: post.coverUrl }}
-        style={styles.cover}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.postPressable,
+          pressed && styles.postPressablePressed,
+        ]}
       >
-        {isPaid ? (
-          <View style={styles.paidOverlay}>
-            <DonateIcon />
+        <View style={styles.header}>
+          <Avatar displayName={post.author.displayName} uri={post.author.avatarUrl} />
+          <Text style={styles.authorName}>{post.author.displayName}</Text>
+        </View>
 
-            <Text style={styles.paidText}>
-              Контент скрыт пользователем. Доступ откроется после доната
-            </Text>
+        <ImageBackground
+          imageStyle={styles.coverImage}
+          source={{ uri: post.coverUrl }}
+          style={styles.cover}
+        >
+          {isPaid ? (
+            <View style={styles.paidOverlay}>
+              <DonateIcon />
 
-            <View style={styles.paidButtonWrap}>
-              <PrimaryButton label="Отправить донат" onPress={() => undefined} />
-            </View>
-          </View>
-        ) : null}
-      </ImageBackground>
+              <Text style={styles.paidText}>
+                Контент скрыт пользователем. Доступ откроется после доната
+              </Text>
 
-      <View style={styles.body}>
-        {isPaid ? (
-          <>
-            <View style={styles.skeletonTitle} />
-            <View style={styles.skeletonText} />
-          </>
-        ) : (
-          <>
-            <Text style={styles.title}>{post.title}</Text>
-            {canExpandPreview && !isExpanded ? (
-              <View style={styles.previewContainer}>
-                <Text
-                  numberOfLines={PREVIEW_COLLAPSED_LINES}
-                  style={styles.preview}
-                >
-                  {post.preview}
-                </Text>
-                <View pointerEvents="box-none" style={styles.expandOverlay}>
-                  <LinearGradient
-                    colors={[
-                      'rgba(255, 255, 255, 0)',
-                      'rgba(255, 255, 255, 0.84)',
-                      colors.surface,
-                    ]}
-                    end={{ x: 1, y: 0.5 }}
-                    pointerEvents="none"
-                    start={{ x: 0, y: 0.5 }}
-                    style={styles.expandFade}
-                  />
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => feedUiStore.expandPreview(post.id)}
-                    style={({ pressed }) => [
-                      styles.expandButton,
-                      pressed && styles.expandButtonPressed,
-                    ]}
-                  >
-                    <Text style={styles.expandButtonText}>Показать ещё</Text>
-                  </Pressable>
-                </View>
+              <View style={styles.paidButtonWrap}>
+                <PrimaryButton label="Отправить донат" onPress={() => undefined} />
               </View>
-            ) : (
-              <Text style={styles.preview}>{post.preview}</Text>
-            )}
-          </>
-        )}
-      </View>
+            </View>
+          ) : null}
+        </ImageBackground>
+
+        <View style={styles.body}>
+          {isPaid ? (
+            <>
+              <View style={styles.skeletonTitle} />
+              <View style={styles.skeletonText} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.title}>{post.title}</Text>
+              {canExpandPreview && !isExpanded ? (
+                <View style={styles.previewContainer}>
+                  <Text
+                    numberOfLines={PREVIEW_COLLAPSED_LINES}
+                    style={styles.preview}
+                  >
+                    {post.preview}
+                  </Text>
+                  <View pointerEvents="box-none" style={styles.expandOverlay}>
+                    <LinearGradient
+                      colors={[
+                        'rgba(255, 255, 255, 0)',
+                        'rgba(255, 255, 255, 0.84)',
+                        colors.surface,
+                      ]}
+                      end={{ x: 1, y: 0.5 }}
+                      pointerEvents="none"
+                      start={{ x: 0, y: 0.5 }}
+                      style={styles.expandFade}
+                    />
+                    <Pressable
+                      hitSlop={8}
+                      onPress={() => feedUiStore.expandPreview(post.id)}
+                      style={({ pressed }) => [
+                        styles.expandButton,
+                        pressed && styles.expandButtonPressed,
+                      ]}
+                    >
+                      <Text style={styles.expandButtonText}>Показать ещё</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
+                <Text style={styles.preview}>{post.preview}</Text>
+              )}
+            </>
+          )}
+        </View>
+      </Pressable>
 
       <View style={styles.actions}>
         <StatPill
@@ -170,7 +147,7 @@ export const PostCard = observer(function PostCard({ post }: PostCardProps) {
           onPress={handleLikePress}
           value={likesCount}
         />
-        <StatPill kind="comment" value={post.commentsCount} />
+        <StatPill kind="comment" onPress={onPress} value={post.commentsCount} />
       </View>
     </View>
   );
@@ -182,31 +159,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
+  postPressable: {
+    overflow: 'hidden',
+  },
+  postPressablePressed: {
+    opacity: 0.9,
+  },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
-  },
-  avatar: {
-    borderRadius: radius.full,
-    height: 40,
-    width: 40,
-  },
-  avatarFallback: {
-    alignItems: 'center',
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.full,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
-  avatarInitials: {
-    color: colors.primary,
-    fontFamily: fontFamilies.bold,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
   },
   authorName: {
     color: colors.textPrimary,

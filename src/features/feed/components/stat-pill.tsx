@@ -1,8 +1,16 @@
+import * as Haptics from 'expo-haptics';
+import { useEffect } from 'react';
 import {
   Pressable,
   StyleSheet,
-  Text,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { colors, radius, spacing, typography } from '../../../theme/tokens';
 import { CommentIcon, HeartFilledIcon, HeartIcon } from './action-icons';
@@ -10,7 +18,9 @@ import { CommentIcon, HeartFilledIcon, HeartIcon } from './action-icons';
 type StatPillProps = {
   kind: 'comment' | 'like';
   active?: boolean;
+  animateValue?: boolean;
   disabled?: boolean;
+  haptic?: boolean;
   onPress?: () => void;
   value: number;
 };
@@ -81,15 +91,42 @@ function getActionPalette({
 export function StatPill({
   kind,
   active = false,
+  animateValue = false,
   disabled = false,
+  haptic = false,
   onPress,
   value,
 }: StatPillProps) {
+  const valueScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!animateValue) {
+      return;
+    }
+
+    valueScale.value = withSequence(
+      withTiming(1.18, { duration: 120 }),
+      withSpring(1, { damping: 12, stiffness: 180 }),
+    );
+  }, [animateValue, value, valueScale]);
+
+  const valueAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: valueScale.value }],
+  }));
+
+  const handlePress = () => {
+    if (haptic) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    }
+
+    onPress?.();
+  };
+
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled}
-      onPress={disabled ? undefined : (onPress ?? (() => undefined))}
+      onPress={disabled ? undefined : handlePress}
       style={(state) => {
         const actionState: ActionState = {
           hovered: isHovered(state),
@@ -132,9 +169,15 @@ export function StatPill({
             ) : (
               <CommentIcon color={palette.foregroundColor} />
             )}
-            <Text style={[styles.text, { color: palette.foregroundColor }]}>
+            <Animated.Text
+              style={[
+                styles.text,
+                { color: palette.foregroundColor },
+                animateValue && valueAnimatedStyle,
+              ]}
+            >
               {value}
-            </Text>
+            </Animated.Text>
           </>
         );
       }}

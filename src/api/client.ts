@@ -7,6 +7,8 @@ type ApiErrorPayload = {
   };
 };
 
+const API_REQUEST_TIMEOUT_MS = 20_000;
+
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -29,12 +31,41 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${sessionStore.apiBaseUrl}${path}`, {
-    ...init,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
+  const abortFromCaller = () => controller.abort();
+  let response: Response;
+  let rawText = '';
 
-  const rawText = await response.text();
+  if (init?.signal) {
+    if (init.signal.aborted) {
+      controller.abort();
+    } else {
+      init.signal.addEventListener('abort', abortFromCaller, { once: true });
+    }
+  }
+
+  try {
+    response = await fetch(`${sessionStore.apiBaseUrl}${path}`, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    });
+    rawText = await response.text();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new ApiError(
+        'Превышено время ожидания ответа',
+        408,
+        'REQUEST_TIMEOUT',
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    init?.signal?.removeEventListener('abort', abortFromCaller);
+  }
 
   let payload: unknown = null;
 

@@ -27,6 +27,17 @@ class SessionStore {
   get feedQueryKey() {
     return ['feed', this.apiBaseUrl, this.authToken] as const;
   }
+
+  get realtimeUrl() {
+    const url = new URL(this.apiBaseUrl);
+    const basePath = url.pathname.replace(/\/$/, '');
+
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.pathname = `${basePath}/ws`;
+    url.searchParams.set('token', this.authToken);
+
+    return url.toString();
+  }
 }
 
 export const sessionStore = new SessionStore();
